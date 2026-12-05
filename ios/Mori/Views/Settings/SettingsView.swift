@@ -47,9 +47,15 @@ struct SettingsView: View {
             Picker("If file exists", selection: $settings.overwriteMode) {
                 ForEach(OverwriteMode.allCases) { Text($0.label).tag($0) }
             }
-            Stepper(value: $settings.concurrentDownloads, in: 1...5) {
-                LabeledContent("Simultaneous downloads", value: "\(settings.concurrentDownloads)")
+            Picker("Simultaneous downloads", selection: $settings.concurrentDownloads) {
+                ForEach([1, 2, 3, 4, 5, 10, 20], id: \.self) { Text("\($0)").tag($0) }
             }
+            Toggle("Clean file names", isOn: $settings.cleanFilename)
+            Toggle("Skip already downloaded links", isOn: $settings.skipDuplicateURL)
+            Toggle("Download notifications", isOn: Binding(get: { settings.downloadNotifications }, set: { on in
+                settings.downloadNotifications = on
+                if on { DownloadNotifier.requestAuthorization() }
+            }))
             Picker("Batch media format", selection: $settings.batchFormat) {
                 ForEach(BatchFormat.allCases) { Text($0.label).tag($0) }
             }
@@ -65,7 +71,7 @@ struct SettingsView: View {
         } header: {
             Text("Download")
         } footer: {
-            Text("PDFs and audio always stay in Files. Files are visible in the Files app under On My iPhone › Mori.")
+            Text("PDFs and audio always stay in Files. Files are visible in the Files app under On My iPhone › Mori. Clean file names removes hashtags, emoji and symbols. Notifications are shown when downloads finish while Mori is in the background.")
         }
     }
 

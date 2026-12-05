@@ -281,7 +281,7 @@
   function platformOf(url) {
     const u = url.toLowerCase();
     if (u.includes("tiktok.com") || u.includes("tt.site")) return "tiktok";
-    if (u.includes("instagram.com")) return "instagram";
+    if (u.includes("instagram.com") || u.includes("instagr.am") || u.includes("ddinstagram.com")) return "instagram";
     if (u.includes("youtube.com") || u.includes("youtu.be")) return "youtube";
     if (
       u.includes("twitter.com") ||
@@ -304,6 +304,8 @@
     if (u.includes("pixiv.net")) return "pixiv";
     if (u.includes("reddit.com") || u.includes("redd.it")) return "reddit";
     if (TERABOX.test(u)) return "terabox";
+    if (u.includes("soundcloud.com")) return "soundcloud";
+    if (u.includes("weibo.com") || u.includes("weibo.cn")) return "weibo";
     return null;
   }
 
@@ -412,6 +414,10 @@
         return c.scrapeReddit(url);
       case "terabox":
         return c.scrapeTeraBox(url);
+      case "soundcloud":
+        return c.scrapeSoundCloud(url);
+      case "weibo":
+        return c.scrapeWeibo(url);
     }
     return { status: false, message: "URL not supported yet." };
   }

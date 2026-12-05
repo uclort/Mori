@@ -21,6 +21,10 @@ enum FileNaming {
         if urlHas("png") || typeStr.contains("png") { ext = "png" }
         else if urlHas("webp") || typeStr.contains("webp") { ext = "webp" }
         else if urlHas("m4a") || typeStr.contains("m4a") { ext = "m4a" }
+        else if urlLower.contains(".m3u8") && isAudio(type: type) {
+            // HLS audio (SoundCloud) is merged natively; AAC segments → m4a, MPEG → mp3
+            ext = urlLower.range(of: "aac_|mp4a", options: .regularExpression) != nil ? "m4a" : "mp3"
+        }
         else if urlHas("mp3") || typeStr.contains("mp3") { ext = "mp3" }
         else if urlHas("jpe?g") || typeStr.contains("jpg") || typeStr.contains("jpeg") { ext = "jpg" }
         else if urlHas("mp4") || typeStr.contains("video") || typeStr.contains("mp4")
@@ -29,7 +33,7 @@ enum FileNaming {
         let probe = typeStr.isEmpty ? urlLower : typeStr
         if let r = probe.range(of: #"\.([a-z0-9]{2,5})(?:\?|$)"#, options: .regularExpression) {
             let candidate = String(probe[r]).trimmingCharacters(in: CharacterSet(charactersIn: ".?"))
-            if !["html", "htm", "php", "asp", "aspx", "jsp", "com", "net", "org"].contains(candidate) { ext = candidate }
+            if !["html", "htm", "php", "asp", "aspx", "jsp", "com", "net", "org", "m3u8"].contains(candidate) { ext = candidate }
         }
 
         // CDN pseudo extensions (Douyin "~tplv-…:q75.image", ".awebp") → real image extension
@@ -67,7 +71,16 @@ enum FileNaming {
         let item = MediaDownload(type: type, url: "x")
         var effective = title.isEmpty ? "Mori Media" : title
         if item.isTrack { effective = item.trackTitle }
-        var s = effective.replacingOccurrences(of: #"[\\/:*?"<>|#%&{}\[\]@$^+=~`';,]"#, with: "", options: .regularExpression)
+        // "Clean filename" off (upstream 4.8.0): keep the title as-is, only drop path-illegal characters
+        guard AppSettings.shared.cleanFilename else {
+            var raw = effective.replacingOccurrences(of: #"[\\/:*?"<>|]"#, with: "", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            if raw.count > 80 { raw = String(raw.prefix(80)).trimmingCharacters(in: .whitespaces) }
+            return raw.isEmpty ? "Mori_Media" : raw
+        }
+        var s = effective.replacingOccurrences(of: #"#\S+"#, with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"[\\/:*?"<>|#%&{}\[\]@$^+=~`';,]"#, with: "", options: .regularExpression)
         // Keep letters (any script), numbers, spaces, - _ .
         s = String(s.unicodeScalars.filter {
             CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0)
@@ -155,6 +168,8 @@ enum FileNaming {
         case .bandcamp?: return "Bandcamp"
         case .reddit?: return "Reddit"
         case .terabox?: return "TeraBox"
+        case .soundcloud?: return "SoundCloud"
+        case .weibo?: return "Weibo"
         case nil: return "Other"
         }
     }

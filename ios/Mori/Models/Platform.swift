@@ -3,7 +3,7 @@ import SwiftUI
 /// Supported platforms. Raw values match the keys used by EngineHost.js.
 enum Platform: String, CaseIterable, Identifiable, Codable {
     case tiktok, instagram, youtube, twitter, spotify, pinterest, applemusic, facebook
-    case rednote, douyin, bilibili, threads, bandcamp, pixiv, reddit, terabox
+    case rednote, douyin, bilibili, threads, bandcamp, pixiv, reddit, terabox, soundcloud, weibo
 
     var id: String { rawValue }
 
@@ -25,6 +25,8 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         case .pixiv: return "Pixiv"
         case .reddit: return "Reddit"
         case .terabox: return "TeraBox"
+        case .soundcloud: return "SoundCloud"
+        case .weibo: return String(localized: "Weibo")
         }
     }
 
@@ -48,6 +50,8 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         case .pixiv: return "paintbrush.pointed.fill"
         case .reddit: return "bubble.left.and.bubble.right.fill"
         case .terabox: return "externaldrive.fill.badge.icloud"
+        case .soundcloud: return "cloud.fill"
+        case .weibo: return "eye.circle.fill"
         }
     }
 
@@ -69,6 +73,8 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         case .pixiv: return Color(red: 0.0, green: 0.59, blue: 0.98)
         case .reddit: return Color(red: 1.0, green: 0.27, blue: 0.0)
         case .terabox: return Color(red: 0.2, green: 0.45, blue: 1.0)
+        case .soundcloud: return Color(red: 1.0, green: 0.33, blue: 0.0)
+        case .weibo: return Color(red: 0.90, green: 0.09, blue: 0.17)
         }
     }
 
@@ -82,7 +88,7 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         case .tiktok:
             return String(localized: "Server 1: TikTokIO (HD Video · MP3 · Photo Slideshow)\nServer 2: TikDownloader (Full HD 1080p · MP3 · Photo Slideshow)")
         case .instagram:
-            return String(localized: "Server 1: InDown (Multi Quality MP4 / Photos)\nServer 2: SaveVid (Fast MP4 / Story / Reel)")
+            return String(localized: "Server 1: InDown (Multi Quality MP4 / Photos)\nServer 2: FastDL (Reels, Posts & Photos)")
         case .youtube:
             return String(localized: "Server 1: YTMP3.gg (Multi Resolution 1080p - 360p + MP3)\nServer 2: YTMP3.gl (Fast & Stable MP4 / MP3)")
         case .twitter:
@@ -98,7 +104,7 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
     static func detect(_ url: String) -> Platform? {
         let u = url.lowercased()
         if u.contains("tiktok.com") || u.contains("tt.site") { return .tiktok }
-        if u.contains("instagram.com") { return .instagram }
+        if u.contains("instagram.com") || u.contains("instagr.am") || u.contains("ddinstagram.com") { return .instagram }
         if u.contains("youtube.com") || u.contains("youtu.be") { return .youtube }
         if u.contains("twitter.com") || u.range(of: #"(?:^|[/.])x\.com(?:[/?#:]|$)"#, options: .regularExpression) != nil
             || u.contains("fixupx.com") || u.contains("fxtwitter.com") || u.contains("vxtwitter.com") { return .twitter }
@@ -114,6 +120,8 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         if u.contains("pixiv.net") { return .pixiv }
         if u.contains("reddit.com") || u.contains("redd.it") { return .reddit }
         if u.range(of: "terabox|1024tera|nephobox|4funbox|mirrobox|momerybox|tibibox", options: .regularExpression) != nil { return .terabox }
+        if u.contains("soundcloud.com") { return .soundcloud }
+        if u.contains("weibo.com") || u.contains("weibo.cn") { return .weibo }
         return nil
     }
 }

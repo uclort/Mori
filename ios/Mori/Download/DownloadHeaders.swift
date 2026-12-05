@@ -39,8 +39,11 @@ enum DownloadHeaders {
             || src.contains("bilibili") || src.contains("b23.tv") || src.contains("bili.im")
         let isPinterest = d.contains("pindown.io") || d.contains("pinimg.com") || src.contains("pinterest.com") || src.contains("pin.it")
         let isDouyin = d.contains("douyin") || d.contains("douyinvod") || d.contains("douyinpic") || src.contains("douyin")
-        let isTikTok = !isDouyin && (d.contains("tiktokcdn.com") || d.contains("tiktok.com")
-            || d.contains("byteoversea.com") || d.contains("ibyteimg.com") || src.contains("tiktok"))
+        // TikTokIO links need their own Referer/Origin, not the TikTok ones (upstream 4.8.0)
+        let isTikTokIO = d.contains("tiktokio.com")
+        let isTikTok = !isDouyin && !isTikTokIO && (d.contains("tiktokcdn.com") || d.contains("tiktok.com")
+            || d.contains("byteoversea.com") || d.contains("ibyteimg.com") || d.contains("/video/tos/") || src.contains("tiktok"))
+        let isWeibo = d.contains("sinaimg") || d.contains("weibo") || d.contains("weibocdn") || src.contains("weibo")
 
         var h: [String: String] = [
             "User-Agent": AppSettings.shared.downloadUserAgent,
@@ -60,8 +63,12 @@ enum DownloadHeaders {
         if isPixiv { h["Referer"] = "https://www.pixiv.net/" }
         if isUgoira { h["Referer"] = "https://ugoira.com/" }
         if isBilibili {
-            h["Referer"] = (src.contains("bilibili.com") || src.contains("b23.tv") || d.contains("bilivideo.com"))
+            h["Referer"] = (src.contains("bilibili.com") || src.contains("b23.tv") || d.contains("bilivideo.com")
+                            || d.contains("akamaized.net"))
                 ? "https://www.bilibili.com/" : "https://www.bilibili.tv/"
+            // Bilibili CDNs answer 403 to browser user agents (upstream 4.6.1 #31)
+            h["Origin"] = "https://www.bilibili.com"
+            h["User-Agent"] = "Bilibili/1.0"
         }
         if isPinterest {
             h["Referer"] = d.contains("pindown.io") ? "https://pindown.io/" : "https://www.pinterest.com/"
@@ -71,10 +78,14 @@ enum DownloadHeaders {
             else if d.contains("tweeload") { h["Referer"] = "https://tweeload.com/" }
             else { h["Referer"] = "https://savetwt.com/" }
         }
-        if isTikTok {
+        if isTikTokIO {
+            h["Referer"] = "https://tiktokio.com/"
+            h["Origin"] = "https://tiktokio.com"
+        } else if isTikTok {
             h["Referer"] = src.contains("tiktok.com") ? src : "https://www.tiktok.com/"
             h["Origin"] = "https://www.tiktok.com"
         }
+        if isWeibo { h["Referer"] = "https://weibo.com/" }
         if d.contains("spotidown") || src.contains("spotify") {
             h["Referer"] = "https://spotidown.app/"
             h["Origin"] = "https://spotidown.app"

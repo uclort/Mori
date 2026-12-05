@@ -103,7 +103,7 @@
 "Other" = "其他";
 "Overwrite" = "覆盖";
 "PDF" = "PDF";
-"PDFs and audio always stay in Files. Files are visible in the Files app under On My iPhone › Mori." = "PDF 与音频始终保存在文件中。可在「文件」App 的「我的 iPhone › Mori」中查看。";
+"PDFs and audio always stay in Files. Files are visible in the Files app under On My iPhone › Mori. Clean file names removes hashtags, emoji and symbols. Notifications are shown when downloads finish while Mori is in the background." = "PDF 与音频始终保存在文件中。可在「文件」App 的「我的 iPhone › Mori」中查看。「精简文件名」会去掉话题标签、表情和符号；Mori 在后台时下载完成会发送通知。";
 "Parsing" = "解析";
 "Paste a link — or several for batch mode" = "粘贴链接（多个链接自动进入批量模式）";
 "Photo library access denied. Allow it in Settings." = "没有相册访问权限，请在「设置」中允许。";
@@ -134,7 +134,7 @@
 "Select" = "选择";
 "Select all" = "全选";
 "Server 1" = "服务器 1";
-"Server 1: InDown (Multi Quality MP4 / Photos)\nServer 2: SaveVid (Fast MP4 / Story / Reel)" = "服务器 1：InDown（多画质 MP4 / 照片）\n服务器 2：SaveVid（极速 MP4 / 快拍 / Reels）";
+"Server 1: InDown (Multi Quality MP4 / Photos)\nServer 2: FastDL (Reels, Posts & Photos)" = "服务器 1：InDown（多画质 MP4 / 照片）\n服务器 2：FastDL（Reels / 帖子 / 照片）";
 "Server 1: SpotiDown (Playlist & Single Track)\nServer 2: SoundLoaders (Playlist & Single Track)" = "服务器 1：SpotiDown（播放列表与单曲）\n服务器 2：SoundLoaders（播放列表与单曲）";
 "Server 1: TVD (Full HD 1080p · 720p · Multi-Res)\nServer 2: SaveTWT (HD MP4 · Multi-Res)" = "服务器 1：TVD（全高清 1080p · 720p · 多分辨率）\n服务器 2：SaveTWT（高清 MP4 · 多分辨率）";
 "Server 1: TikTokIO (HD Video · MP3 · Photo Slideshow)\nServer 2: TikDownloader (Full HD 1080p · MP3 · Photo Slideshow)" = "服务器 1：TikTokIO（高清无水印 · MP3 · 图集）\n服务器 2：TikDownloader（1080p 超清 · MP3 · 图集）";
@@ -197,3 +197,25 @@
 /* v5.2 */
 "Open in Files" = "在「文件」中打开";
 "The Files app could not be opened. Open it manually and look under On My iPhone › Mori." = "无法打开「文件」App，请手动打开并前往「我的 iPhone › Mori」。";
+
+/* v5.5 */
+"Weibo" = "微博";
+"Clean file names" = "精简文件名";
+"Skip already downloaded links" = "跳过已下载的链接";
+"Download notifications" = "下载通知";
+"Download complete" = "下载完成";
+"Downloads finished" = "下载已完成";
+"%lld saved" = "已保存 %lld 个";
+"%lld saved, %lld failed" = "已保存 %lld 个，失败 %lld 个";
+"The server returned an error page instead of the media (access denied)." = "服务器返回了错误页面而不是媒体文件（访问被拒绝）。";
+"This stream is encrypted and cannot be saved." = "该音频流已加密，无法保存。";
+"Empty HLS playlist." = "HLS 播放列表为空。";
+"Retry failed" = "重试失败项";
+"Delete (%lld)" = "删除（%lld）";
+"Delete %lld items from history?" = "从历史记录中删除 %lld 项？";
+"Copy caption" = "复制文案";
+"Caption copied" = "文案已复制";
+"Rename title" = "重命名标题";
+"Save" = "保存";
+"Title renamed" = "标题已更新";
+"Used for file names, PDF export and history." = "将用于文件名、PDF 导出和历史记录。";

@@ -37,6 +37,16 @@ final class HistoryStore: ObservableObject {
         save()
     }
 
+    /// Applies a user-edited title to every history entry of this link.
+    func rename(url: String, title: String) {
+        var changed = false
+        for i in entries.indices where entries[i].url == url || entries[i].result.sourceUrl == url {
+            entries[i].result.title = title
+            changed = true
+        }
+        if changed { save() }
+    }
+
     func delete(_ ids: Set<UUID>) {
         entries.removeAll { ids.contains($0.id) }
         save()

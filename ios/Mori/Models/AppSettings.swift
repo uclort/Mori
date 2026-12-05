@@ -125,6 +125,9 @@ final class AppSettings: ObservableObject {
     @AppStorage("overwriteMode") var overwriteMode: OverwriteMode = .rename
     @AppStorage("autoPlatformFolder") var autoPlatformFolder = true
     @AppStorage("concurrentDownloads") var concurrentDownloads = 2
+    @AppStorage("cleanFilename") var cleanFilename = true
+    @AppStorage("skipDuplicateURL") var skipDuplicateURL = false
+    @AppStorage("downloadNotifications") var downloadNotifications = true
     @AppStorage("autoDownload") var autoDownload = false
     @AppStorage("batchFormat") var batchFormat: BatchFormat = .video
     @AppStorage("requestTimeout") var requestTimeout = 30

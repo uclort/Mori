@@ -62,6 +62,7 @@ final class DownloadManager: ObservableObject {
 
     @Published private(set) var items: [DownloadItem] = []
     private var running = 0
+    private var askedNotificationPermission = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
     var activeItems: [DownloadItem] { items.filter { $0.status.isActive } }
@@ -81,6 +82,10 @@ final class DownloadManager: ObservableObject {
     @discardableResult
     func start(_ request: DownloadRequest) -> DownloadItem {
         if let existing = item(for: request.url), existing.status.isActive { return existing }
+        if AppSettings.shared.downloadNotifications, !askedNotificationPermission {
+            askedNotificationPermission = true
+            DownloadNotifier.requestAuthorization()
+        }
         let item = DownloadItem(request: request)
         item.onChange = { [weak self] in self?.objectWillChange.send() }
         items.append(item)
@@ -118,7 +123,7 @@ final class DownloadManager: ObservableObject {
 
     // MARK: Concurrency gate
 
-    private var limit: Int { min(5, max(1, AppSettings.shared.concurrentDownloads)) }
+    private var limit: Int { min(20, max(1, AppSettings.shared.concurrentDownloads)) }
 
     private func acquire() async {
         if running < limit {
@@ -150,7 +155,22 @@ final class DownloadManager: ObservableObject {
         defer { UIApplication.shared.endBackgroundTask(bgTask) }
 
         let req = item.request
+        defer {
+            if item.status != .cancelled {
+                let ok = item.status == .completed || item.status == .skipped
+                DownloadNotifier.itemFinished(title: item.displayTitle, success: ok, queueDrained: !hasActive)
+            }
+        }
         do {
+            // 0. "Skip already downloaded links" (upstream 4.8.0)
+            if AppSettings.shared.skipDuplicateURL, let existing = DownloadIndex.existingFile(for: req) {
+                item.fileURL = existing
+                item.progress = 1
+                item.status = .skipped
+                item.detail = String(localized: "Already downloaded")
+                return
+            }
+
             // 1. Resolve indirect links through the scraper engine
             var mediaURL = req.url
             if ScraperEngine.shared.needsResolving(mediaURL) {
@@ -194,15 +214,27 @@ final class DownloadManager: ObservableObject {
             }
             let base = item.progress
             let meter = SpeedMeter()
-            let response = try await FileDownloader.shared.download(request) { written, total in
-                let text = meter.describe(written: written, total: total)
-                Task { @MainActor in
-                    if total > 0 {
-                        item.progress = base + (1 - base) * min(1, Double(written) / Double(total))
-                    } else {
-                        item.progress = base + (0.95 - base) * (1 - exp(-Double(written) / 2_500_000))
+            let response: FileDownloader.Response
+            if FileDownloader.isHLS(mediaURL) {
+                // SoundCloud falls back to HLS audio — merge the segments natively
+                response = try await FileDownloader.shared.downloadHLS(request) { written, done, total in
+                    let text = meter.describe(written: written, total: 0)
+                    Task { @MainActor in
+                        item.progress = base + (0.97 - base) * Double(done) / Double(max(1, total))
+                        item.detail = "\(done)/\(total) · \(text)"
                     }
-                    item.detail = text
+                }
+            } else {
+                response = try await FileDownloader.shared.download(request) { written, total in
+                    let text = meter.describe(written: written, total: total)
+                    Task { @MainActor in
+                        if total > 0 {
+                            item.progress = base + (1 - base) * min(1, Double(written) / Double(total))
+                        } else {
+                            item.progress = base + (0.95 - base) * (1 - exp(-Double(written) / 2_500_000))
+                        }
+                        item.detail = text
+                    }
                 }
             }
 
@@ -223,6 +255,7 @@ final class DownloadManager: ObservableObject {
             if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
             try FileManager.default.moveItem(at: response.fileURL, to: dest)
             item.fileURL = dest
+            DownloadIndex.record(req, file: dest)
 
             // 5. Photo library
             let target = AppSettings.shared.saveTarget

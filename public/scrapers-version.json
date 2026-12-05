@@ -1,7 +1,7 @@
 {
-  "scraperVersion": 7,
-  "updatedAt": 1794619079778,
+  "scraperVersion": 9,
+  "updatedAt": 1796350412078,
   "minAppVersion": "4.3.0",
-  "sourceHash": "4ebfc267d28c7b4167ea070d6dfe21fe54a983c87060fa7133a2dade1efdfc37",
-  "changelog": "Migrate YouTube Server 2 to ytmp3.gl and preserve Bilibili part parameter"
+  "sourceHash": "649f217d8a0bdb4458adbf893a42269cd4a83d11c78bf419b4107eb95ce50600",
+  "changelog": "Fix TikTokIO download headers/timeout, add Weibo TV handling, prioritize InDown/Direct Embed before FastDL on Instagram, and add direct Bandcamp extraction"
 }

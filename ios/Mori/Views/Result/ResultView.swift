@@ -3,7 +3,8 @@ import SwiftUI
 struct ResultView: View {
     let url: String
     let platform: Platform?
-    let result: MediaResult
+    /// Mutable so "Rename title" can change file names, PDF title and history (upstream 4.8.0 #36).
+    @State var result: MediaResult
 
     @EnvironmentObject private var downloads: DownloadManager
     @State private var downloadingAll = false
@@ -11,6 +12,9 @@ struct ResultView: View {
     @State private var pdfProgress: Double?
     @State private var pdfFile: URL?
     @State private var errorMessage: String?
+    @State private var renaming = false
+    @State private var renameText = ""
+    @State private var toast: String?
 
     var body: some View {
         ScrollView {
@@ -39,16 +43,61 @@ struct ResultView: View {
                     Button {
                         UIPasteboard.general.string = result.sourceUrl
                     } label: { Label("Copy link", systemImage: "doc.on.doc") }
+                    Divider()
+                    if !result.title.isEmpty {
+                        Button {
+                            UIPasteboard.general.string = result.title
+                            showToast(String(localized: "Caption copied"))
+                        } label: { Label("Copy caption", systemImage: "text.quote") }
+                    }
+                    Button {
+                        renameText = result.displayTitle
+                        renaming = true
+                    } label: { Label("Rename title", systemImage: "pencil") }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
             }
         }
         .sheet(item: pdfFileItem) { (item: IdentifiableURL) in ShareSheet(items: [item.url]) }
+        .alert("Rename title", isPresented: $renaming) {
+            TextField("Title", text: $renameText)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { applyRename() }
+        } message: {
+            Text("Used for file names, PDF export and history.")
+        }
+        .overlay(alignment: .bottom) {
+            if let toast {
+                Text(toast)
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 24)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
         .alert("Error", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    // MARK: Rename / toast
+
+    private func applyRename() {
+        let newTitle = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !newTitle.isEmpty, newTitle != result.displayTitle else { return }
+        result.title = newTitle
+        HistoryStore.shared.rename(url: url, title: newTitle)
+        showToast(String(localized: "Title renamed"))
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation { toast = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            withAnimation { if toast == text { toast = nil } }
         }
     }
 

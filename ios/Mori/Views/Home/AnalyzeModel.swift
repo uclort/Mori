@@ -117,6 +117,8 @@ final class BatchSession: ObservableObject, Identifiable {
         var state: ItemState = .pending
         var result: MediaResult?
         var platform: Platform?
+        /// Included in "Download all" (upstream 4.8.0 batch selection).
+        var selected = true
     }
 
     let id = UUID()
@@ -130,12 +132,31 @@ final class BatchSession: ObservableObject, Identifiable {
     }
 
     var readyCount: Int { items.filter { $0.state == .ready }.count }
+    var selectedCount: Int { items.filter { $0.state == .ready && $0.selected }.count }
+    var failedCount: Int { items.filter { if case .failed = $0.state { return true } else { return false } }.count }
     var doneCount: Int { items.filter { $0.state != .pending && $0.state != .analyzing }.count }
 
+    func toggleSelection(_ id: UUID) {
+        guard let i = items.firstIndex(where: { $0.id == id }), items[i].state == .ready else { return }
+        items[i].selected.toggle()
+    }
+
     func start() {
+        analyze(indices: Array(items.indices))
+    }
+
+    /// Re-analyzes only the links that failed (upstream 4.8.0 "Retry failed").
+    func retryFailed() {
+        let failed = items.indices.filter { if case .failed = items[$0].state { return true } else { return false } }
+        guard !failed.isEmpty, !isAnalyzing else { return }
+        for i in failed { items[i].state = .pending }
+        analyze(indices: failed)
+    }
+
+    private func analyze(indices: [Int]) {
         isAnalyzing = true
         task = Task {
-            for i in items.indices {
+            for i in indices {
                 if Task.isCancelled { break }
                 items[i].state = .analyzing
                 do {
@@ -144,6 +165,7 @@ final class BatchSession: ObservableObject, Identifiable {
                     case .success(let result, let platform):
                         items[i].result = result
                         items[i].platform = platform
+                        items[i].selected = true
                         items[i].state = .ready
                         HistoryStore.shared.add(url: items[i].url, platform: platform, result: result)
                     case .requireSource:
@@ -171,7 +193,7 @@ final class BatchSession: ObservableObject, Identifiable {
         isDownloading = true
         let preferAudio = AppSettings.shared.batchFormat == .audio
         var requests: [DownloadRequest] = []
-        for item in items {
+        for item in items where item.selected {
             guard let result = item.result else { continue }
             let list = result.downloads.filter { !$0.isMirror }
             guard !list.isEmpty else { continue }

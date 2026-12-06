@@ -8,8 +8,13 @@ struct MediaPreview: View {
     var body: some View {
         let playable = video.map { !ScraperEngine.shared.needsResolving($0.url) && !$0.url.contains("_resolve:") } ?? false
         ZStack {
-            RemoteImage(url: result.thumbnail ?? video?.thumbnail, sourceURL: result.sourceUrl, maxPixel: 900, contentMode: .fill)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The poster lives in an overlay so an aspect-fill image (e.g. a 16:9 thumbnail at 260pt
+            // height) can't report a width wider than the screen and push the whole result page sideways.
+            Color.clear
+                .overlay(
+                    RemoteImage(url: result.thumbnail ?? video?.thumbnail, sourceURL: result.sourceUrl,
+                                maxPixel: 900, contentMode: .fill)
+                )
                 .clipped()
             if playable, let video {
                 Button {

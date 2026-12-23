@@ -100,7 +100,7 @@
 
 未签名 IPA 包基于 `custom/features` 分支构建并发布在 [**GitHub Releases**](https://github.com/uclort/Mori/releases)：
 
-- **Release 标签规范**：`v<版本>-swift`（例如 `v4.9.0-swift`）
+- **Release 标签规范**：纯版本号 `<版本>`，不带 `v` 前缀（例如 `4.9.0`，用于与上游 `v<版本>` 标签区分）
 - **Release 产物命名**：`Mori-Swift-v<版本>-iOS-Unsigned.ipa`（例如 `Mori-Swift-v4.9.0-iOS-Unsigned.ipa`）
 - **最低系统要求**：iOS 16.0 及以上
 - **安装方式**：使用 [AltStore](https://altstore.io/)、[SideStore](https://sidestore.io/)、[TrollStore](https://github.com/opa334/TrollStore) 或其他自签工具安装。
@@ -128,7 +128,7 @@ npm run build:ios:ipa
 # 等价于：bash ios/build-ipa.sh
 ```
 
-仓库内置的 GitHub Actions（`.github/workflows/build-mobile.yml`）会在推送 `v<版本>-swift` 标签时自动打包并上传 `Mori-Swift-v<版本>-iOS-Unsigned.ipa`。
+仓库内置的 GitHub Actions（`.github/workflows/build-mobile.yml`）会在推送 `<版本>`（如 `4.9.0`）标签时自动打包并上传 `Mori-Swift-v<版本>-iOS-Unsigned.ipa`。
 
 ---
 

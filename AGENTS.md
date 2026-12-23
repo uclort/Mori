@@ -8,9 +8,9 @@
 ## Versioning & Release Naming
 
 - **Version sync**: Keep the app version (`MARKETING_VERSION` in `ios/project.yml` and `version` in `package.json`) identical to upstream `coflyn/Mori` (e.g. `4.9.0`).
-- **Release-only name**: **`Mori-Swift`** is used **only** for GitHub Release titles, tags, and IPA artifact filenames. Do **not** rename the installed app (`Mori`), Xcode target (`Mori`), Bundle ID (`com.mori.downloader`), or URL scheme (`mori://`).
-- **Tag format**: `v<version>-swift` (e.g. `v4.9.0-swift`). Do not add `.1` by default; only append `.2`, `.3`, etc. (`v4.9.0-swift.2`) if a hotfix release is needed under the same upstream version.
-- **Release title**: `Mori-Swift <tag>` (e.g. `Mori-Swift v4.9.0-swift`).
+- **Release-only name**: **`Mori-Swift`** is used **only** for GitHub Release titles and IPA artifact filenames. Do **not** rename the installed app (`Mori`), Xcode target (`Mori`), Bundle ID (`com.mori.downloader`), or URL scheme (`mori://`).
+- **Tag format**: Pure version number `<version>` without `v` prefix or `-swift` suffix (e.g. `4.9.0`). Leaving out the `v` prefix avoids tag collisions with upstream `coflyn/Mori` (`v4.9.0`, etc.). Only append `.1`, `.2`, etc. (e.g. `4.9.0.1`) if a hotfix release is needed under the same upstream version.
+- **Release title**: `Mori-Swift <tag>` (e.g. `Mori-Swift 4.9.0`).
 - **IPA artifact**: `Mori-Swift-v<version>-iOS-Unsigned.ipa` (built with `bash ios/build-ipa.sh`).
 - **Release base**: Every Release is created from `custom/features`.
 - **Release notes**: Write every GitHub Release description in bilingual format — **Simplified Chinese first (`### 更新内容`), followed by English (`### What's Changed`)**, separated by `---`. Include only actual release changes; omit repeated version headings, repository introductions, and generic installation instructions.

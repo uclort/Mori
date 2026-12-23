@@ -13,7 +13,7 @@
 - **Release title**: `Mori-Swift <tag>` (e.g. `Mori-Swift v4.9.0-swift`).
 - **IPA artifact**: `Mori-Swift-v<version>-iOS-Unsigned.ipa` (built with `bash ios/build-ipa.sh`).
 - **Release base**: Every Release is created from `custom/features`.
-- **Release notes**: Write every GitHub Release description in bilingual format — **English first, followed by Simplified Chinese** (separated by a `---` horizontal rule).
+- **Release notes**: Write every GitHub Release description in bilingual format — **English first (`### What's Changed`), followed by Simplified Chinese (`### 更新内容`)**, separated by `---`. Include only actual release changes; omit repeated version headings, repository introductions, and generic installation instructions.
 
 ## Documentation
 

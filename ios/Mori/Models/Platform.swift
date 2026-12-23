@@ -107,11 +107,11 @@ enum Platform: String, CaseIterable, Identifiable, Codable {
         if u.contains("instagram.com") || u.contains("instagr.am") || u.contains("ddinstagram.com") { return .instagram }
         if u.contains("youtube.com") || u.contains("youtu.be") { return .youtube }
         if u.contains("twitter.com") || u.range(of: #"(?:^|[/.])x\.com(?:[/?#:]|$)"#, options: .regularExpression) != nil
-            || u.contains("fixupx.com") || u.contains("fxtwitter.com") || u.contains("vxtwitter.com") { return .twitter }
-        if u.contains("spotify.com") { return .spotify }
+            || u.contains("fixupx.com") || u.contains("fixvx.com") || u.contains("fxtwitter.com") || u.contains("vxtwitter.com") { return .twitter }
+        if u.contains("spotify.com") || u.contains("spoti.fi") { return .spotify }
         if u.contains("pinterest.com") || u.contains("pin.it") { return .pinterest }
         if u.contains("music.apple.com") { return .applemusic }
-        if u.contains("facebook.com") || u.contains("fb.watch") { return .facebook }
+        if u.contains("facebook.com") || u.contains("fb.watch") || u.contains("fb.com") { return .facebook }
         if u.contains("xiaohongshu.com") || u.contains("rednote.com") || u.contains("xhslink.com") || u.contains("xhslink.cn") { return .rednote }
         if u.contains("douyin.com") { return .douyin }
         if u.contains("bilibili.com") || u.contains("b23.tv") || u.contains("bili.im") || u.contains("bilibili.tv") { return .bilibili }

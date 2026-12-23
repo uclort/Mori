@@ -81,10 +81,11 @@ enum FileNaming {
         }
         var s = effective.replacingOccurrences(of: #"#\S+"#, with: "", options: .regularExpression)
         s = s.replacingOccurrences(of: #"[\\/:*?"<>|#%&{}\[\]@$^+=~`';,]"#, with: "", options: .regularExpression)
-        // Keep letters (any script), numbers, spaces, - _ .
+        // Keep letters (any script), combining marks, numbers, spaces, - _ .
         s = String(s.unicodeScalars.filter {
-            CharacterSet.letters.contains($0) || CharacterSet.decimalDigits.contains($0)
-                || CharacterSet.whitespaces.contains($0) || "-_.".unicodeScalars.contains($0)
+            CharacterSet.letters.contains($0) || CharacterSet.nonBaseCharacters.contains($0)
+                || CharacterSet.decimalDigits.contains($0) || CharacterSet.whitespaces.contains($0)
+                || "-_.".unicodeScalars.contains($0)
         }.map(Character.init))
         s = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         if s.count > 60 { s = String(s.prefix(60)).trimmingCharacters(in: .whitespaces) }

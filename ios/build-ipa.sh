@@ -3,7 +3,7 @@
 #
 #   ios/build-ipa.sh [output-name]
 #
-# Output: dist/<output-name>.ipa  (default: Mori-v<MARKETING_VERSION>-iOS-Unsigned)
+# Output: dist/<output-name>.ipa  (default: Mori-Swift-v<MARKETING_VERSION>-iOS-Unsigned)
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -21,7 +21,7 @@ if command -v xcodegen >/dev/null 2>&1; then
 fi
 
 VERSION="$(grep -E '^\s*MARKETING_VERSION:' project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')"
-NAME="${1:-Mori-v${VERSION}-iOS-Unsigned}"
+NAME="${1:-Mori-Swift-v${VERSION}-iOS-Unsigned}"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"

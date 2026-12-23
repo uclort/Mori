@@ -46,7 +46,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Save anything, from anywhere.")
                 .font(.title2.weight(.bold))
-            Text("Videos, photos and music from 16 platforms. No watermarks, no accounts.")
+            Text("Videos, photos and music from 18 platforms. No watermarks, no accounts.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

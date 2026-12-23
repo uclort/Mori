@@ -1,4 +1,4 @@
-name: Build Mobile Release (iOS)
+name: Build iOS Release (Mori-Swift)
 
 on:
   release:
@@ -19,21 +19,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build Unsigned iOS IPA (native SwiftUI)
+      - name: Build Unsigned iOS IPA (Mori-Swift)
         run: |
           VERSION=$(grep -E '^\s*MARKETING_VERSION:' ios/project.yml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          bash ios/build-ipa.sh "Mori-v${VERSION}-iOS-Unsigned"
+          bash ios/build-ipa.sh "Mori-Swift-v${VERSION}-iOS-Unsigned"
 
       - name: Upload iOS Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Mori-iOS-Unsigned-IPA
+          name: Mori-Swift-iOS-Unsigned-IPA
           path: dist/*.ipa
 
       - name: Upload Release Asset (iOS)
         if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: ${{ github.event_name == 'push' && format('Mori-Swift {0}', github.ref_name) || '' }}
           files: dist/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

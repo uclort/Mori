@@ -132,7 +132,7 @@ final class ScraperEngine: NSObject, ObservableObject {
     func needsResolving(_ url: String) -> Bool {
         let lower = url.lowercased()
         let markers = ["ytdown", "worker", "youtube_resolve:", "ytmp3gg_resolve:", "soundloaders_resolve:",
-                       "spotidown_resolve:", "applemusic_resolve:"]
+                       "spotidown_resolve:", "applemusic_resolve:", "snapsave_render:"]
         let tokenized = markers.contains { url.contains($0) } || (url.contains("token=") && url.contains("snapsave"))
         let direct = lower.range(of: #"\.(mp4|mp3|m4a|zip|pdf|jpg|jpeg|png|webp)(\?|$)"#, options: .regularExpression) != nil
         return tokenized && !direct

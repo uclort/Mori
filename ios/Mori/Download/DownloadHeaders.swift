@@ -114,6 +114,12 @@ enum DownloadHeaders {
         h["Accept-Encoding"] = nil
         if url.contains("cdninstagram") || url.contains("fbcdn") {
             h["Referer"] = "https://www.instagram.com/"
+        } else if h["Referer"] == nil {
+            if url.contains("snaptik.app") || url.contains("tikdownloader.io") || url.contains("snapcdn.app") {
+                h["Referer"] = "https://tikdownloader.io/"
+            } else if url.contains("rapidcdn") || url.contains("snapsave") {
+                h["Referer"] = "https://snapsave.app/"
+            }
         }
         return h
     }

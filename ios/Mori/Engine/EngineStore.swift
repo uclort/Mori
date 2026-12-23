@@ -35,7 +35,7 @@ enum EngineStore {
            let m = try? JSONDecoder().decode(Manifest.self, from: data) {
             return m
         }
-        return Manifest(scraperVersion: 9)
+        return Manifest(scraperVersion: 22)
     }
 
     static var otaManifest: Manifest? {

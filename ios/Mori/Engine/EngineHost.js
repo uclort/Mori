@@ -287,14 +287,15 @@
       u.includes("twitter.com") ||
       /(?:^|[/.])x\.com(?:[/?#:]|$)/i.test(u) ||
       u.includes("fixupx.com") ||
+      u.includes("fixvx.com") ||
       u.includes("fxtwitter.com") ||
       u.includes("vxtwitter.com")
     )
       return "twitter";
-    if (u.includes("spotify.com")) return "spotify";
+    if (u.includes("spotify.com") || u.includes("spoti.fi")) return "spotify";
     if (u.includes("pinterest.com") || u.includes("pin.it")) return "pinterest";
     if (u.includes("music.apple.com")) return "applemusic";
-    if (u.includes("facebook.com") || u.includes("fb.watch")) return "facebook";
+    if (u.includes("facebook.com") || u.includes("fb.watch") || u.includes("fb.com")) return "facebook";
     if (u.includes("xiaohongshu.com") || u.includes("rednote.com") || u.includes("xhslink.com") || u.includes("xhslink.cn"))
       return "rednote";
     if (u.includes("douyin.com")) return "douyin";
@@ -380,18 +381,18 @@
     return res;
   }
 
-  async function runScraper(c, platform, url) {
+  async function runScraper(c, platform, url, src) {
     switch (platform) {
       case "tiktok":
-        return c.scrapeTikTok(url);
+        return c.scrapeTikTok(url, src);
       case "instagram":
-        return c.scrapeInstagram(url);
+        return c.scrapeInstagram(url, src);
       case "youtube":
-        return c.scrapeYouTube(url);
+        return c.scrapeYouTube(url, src);
       case "twitter":
-        return c.scrapeTwitter(url);
+        return c.scrapeTwitter(url, src);
       case "spotify":
-        return c.scrapeSpotify(url);
+        return c.scrapeSpotify(url, src);
       case "pinterest":
         return c.scrapePinterest(url);
       case "applemusic":
@@ -464,16 +465,16 @@
         }
         if (platform === "youtube" && isYouTubePlaylist(url)) src = "gg";
         setSource(c, platform, src);
-        data = await runScraper(c, platform, url);
+        data = await runScraper(c, platform, url, src);
         if (data && data.requireSource) {
           return { status: false, requireSource: true, platform, sources };
         }
         if (prefer === "auto" && !opts.source && (!data || !data.status) && platform !== "youtube") {
           setSource(c, platform, sources[1]);
-          data = await runScraper(c, platform, url);
+          data = await runScraper(c, platform, url, sources[1]);
         }
       } else {
-        data = await runScraper(c, platform, url);
+        data = await runScraper(c, platform, url, null);
       }
     } catch (e) {
       data = { status: false, message: (e && e.message) || String(e) };
@@ -489,9 +490,12 @@
     return data;
   }
 
-  // ── Download link resolution (ported from downloader/resolver.js) ───────
+  // ── Download link resolution (delegated to shared bundle resolver, core v21+) ──
   const cancelled = {};
   function needsAsyncResolving(url) {
+    if (core && typeof core.needsResolving === "function") {
+      return core.needsResolving(url);
+    }
     return (
       (url.includes("ytdown") ||
         url.includes("worker") ||
@@ -500,6 +504,7 @@
         url.includes("soundloaders_resolve:") ||
         url.includes("spotidown_resolve:") ||
         url.includes("applemusic_resolve:") ||
+        url.includes("snapsave_render:") ||
         (url.includes("token=") && url.includes("snapsave"))) &&
       !url.toLowerCase().match(/\.(mp4|mp3|m4a|zip|pdf|jpg|jpeg|png|webp)(\?|$)/)
     );
@@ -509,7 +514,6 @@
     opts = opts || {};
     setConfig(opts.config);
     const c = requireCore();
-    const scraperFetch = c.scraperFetch;
     if (!needsAsyncResolving(url)) return { url, cancelled: false };
     delete cancelled[taskId];
     const checkCancelled = () => !!cancelled[taskId];
@@ -519,8 +523,15 @@
       } catch (_) {}
     };
     try {
-      const out = await resolveDownloadUrl({ url, scraperFetch, updateProgress, checkCancelled });
-      return out;
+      if (typeof c.resolveUrl !== "function") {
+        throw new Error("Scraper core does not export resolveUrl");
+      }
+      const resolved = await c.resolveUrl(url, {
+        isCancelled: checkCancelled,
+        onStatus: (text, pct) => updateProgress(pct, text),
+      });
+      if (!resolved || checkCancelled()) return { cancelled: true };
+      return { url: resolved, cancelled: false };
     } finally {
       delete cancelled[taskId];
     }
@@ -528,484 +539,6 @@
 
   function cancel(taskId) {
     cancelled[taskId] = true;
-  }
-
-  function createMultipartBody(fields) {
-    const boundary = "----WebKitFormBoundary" + Math.random().toString(36).substring(2);
-    let body = "";
-    for (const [k, v] of Object.entries(fields)) {
-      if (v !== undefined && v !== null) body += `--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`;
-    }
-    body += `--${boundary}--\r\n`;
-    return { body, contentType: `multipart/form-data; boundary=${boundary}` };
-  }
-
-  const parseMaybeJSON = (v) => {
-    if (typeof v !== "string") return v;
-    try {
-      return JSON.parse(v);
-    } catch (_) {
-      return v;
-    }
-  };
-
-  /** Full SpotiDown round trip for a Spotify track URL; returns the MP3 link or "". */
-  async function spotidownFallback(scraperFetch, trackUrl) {
-    const rSession = await scraperFetch({
-      url: "https://spotidown.app/action",
-      method: "POST",
-      data: `url=${encodeURIComponent(trackUrl)}&g-recaptcha-response=dummy_token`,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "User-Agent": getUserAgent(),
-        "X-Requested-With": "XMLHttpRequest",
-        Origin: "https://spotidown.app",
-        Referer: "https://spotidown.app/",
-      },
-      rawResponse: true,
-    });
-    const freshCookies = getCookiesFromHeaders(rSession && rSession.headers) || "";
-    const rData = parseMaybeJSON(rSession && rSession.data);
-    const html = (rData && typeof rData === "object" ? rData.data || rData.html : rData) || "";
-    const doc = new DOMParser().parseFromString(String(html), "text/html");
-    const form = doc.querySelector('form[name="submitspurl"]');
-    if (!form) return "";
-    const val = (name) => (form.querySelector(`input[name="${name}"]`) || {}).value || "";
-    const mp = createMultipartBody({ data: val("data"), base: val("base") || trackUrl, token: val("token") });
-    const dlRes = await scraperFetch({
-      url: "https://spotidown.app/action/track",
-      method: "POST",
-      data: mp.body,
-      headers: {
-        "Content-Type": mp.contentType,
-        "User-Agent": getUserAgent(),
-        "X-Requested-With": "XMLHttpRequest",
-        Origin: "https://spotidown.app",
-        Referer: "https://spotidown.app/",
-        ...(freshCookies ? { Cookie: freshCookies } : {}),
-      },
-      rawResponse: true,
-    });
-    const dd = parseMaybeJSON(dlRes && dlRes.data);
-    const dlHtml = (dd && typeof dd === "object" ? dd.data || dd.html : dd) || "";
-    const dlDoc = new DOMParser().parseFromString(String(dlHtml), "text/html");
-    const link = Array.from(dlDoc.querySelectorAll("a"))
-      .map((a) => a.getAttribute("href"))
-      .find((h) => h && h.startsWith("http") && !h.includes("premium.html") && !h.includes("cover"));
-    return link || "";
-  }
-
-  async function resolveDownloadUrl({ url, scraperFetch, updateProgress, checkCancelled }) {
-    let actualDownloadUrl = url;
-
-    if (url.startsWith("applemusic_resolve:")) {
-      const payloadStr = url.replace("applemusic_resolve:", "");
-      let foundLink = "";
-      let lastErr = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        if (checkCancelled()) return { cancelled: true };
-        try {
-          if (attempt > 1) {
-            updateProgress(20, `Resolving Apple Music track (Retry ${attempt}/3)...`);
-            await sleep(1500 * attempt);
-          }
-          const res = await scraperFetch({
-            method: "POST",
-            url: "https://aplmate.com/action/track",
-            headers: {
-              "Content-Type": "application/x-www-form-urlencoded",
-              "User-Agent": CHROME_UA,
-              "X-Requested-With": "XMLHttpRequest",
-              Referer: "https://aplmate.com/",
-              Origin: "https://aplmate.com",
-            },
-            data: payloadStr,
-          });
-          const dd = typeof res === "string" ? JSON.parse(res) : res;
-          let dlHtml = (typeof dd === "object" ? dd && dd.data : dd) || "";
-          if (typeof dlHtml !== "string") dlHtml = JSON.stringify(dlHtml);
-          const doc = new DOMParser().parseFromString(dlHtml, "text/html");
-          doc.querySelectorAll("a").forEach((a) => {
-            const href = a.getAttribute("href");
-            const text = a.textContent.trim();
-            if (href && (href.includes("/dl?token=") || a.classList.contains("abutton"))) {
-              if (href.includes("ko-fi.com") || href.includes("premium.html")) return;
-              if (text.toLowerCase().includes("another song") || text.toLowerCase().includes("cover") || href.includes("cover="))
-                return;
-              if (!foundLink) foundLink = href.startsWith("http") ? href : "https://aplmate.com" + href;
-            }
-          });
-          if (foundLink) break;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      if (!foundLink) throw lastErr || new Error("Could not resolve Apple Music download link");
-      actualDownloadUrl = foundLink;
-    } else if (url.startsWith("spotidown_resolve:")) {
-      updateProgress(20, "Resolving Spotify track...");
-      // Core v6+: data|||token|||base|||cookies   (≤ v5: urlencodedPayload|||cookies)
-      const parts = url.replace("spotidown_resolve:", "").split("|||");
-      let dataVal = parts[0] || "";
-      let tokenVal = parts[1] || "";
-      let baseVal = parts[2] ? decodeURIComponent(parts[2]) : "";
-      let cookiesStr = parts[3] ? decodeURIComponent(parts[3]) : "";
-      if (parts.length <= 2) {
-        const sp = new URLSearchParams(parts[0] || "");
-        dataVal = sp.get("data") || "";
-        tokenVal = sp.get("token") || "";
-        baseVal = sp.get("base") || "";
-        cookiesStr = parts[1] ? decodeURIComponent(parts[1]) : "";
-      }
-      let foundLink = "";
-      let lastErr = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        if (checkCancelled()) return { cancelled: true };
-        try {
-          if (attempt > 1 || !cookiesStr) {
-            if (attempt > 1) {
-              updateProgress(20, `Resolving Spotify track (Retry ${attempt}/3)...`);
-              await sleep(1500 * attempt);
-            }
-            try {
-              const trackUrl = baseVal || "https://open.spotify.com";
-              const rSession = await scraperFetch({
-                url: "https://spotidown.app/action",
-                method: "POST",
-                data: `url=${encodeURIComponent(trackUrl)}&g-recaptcha-response=dummy_token`,
-                headers: {
-                  "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-                  "User-Agent": getUserAgent(),
-                  "X-Requested-With": "XMLHttpRequest",
-                  Origin: "https://spotidown.app",
-                  Referer: "https://spotidown.app/",
-                },
-                rawResponse: true,
-              });
-              const freshCookies = getCookiesFromHeaders(rSession.headers);
-              if (freshCookies) cookiesStr = freshCookies;
-            } catch (_) {}
-          }
-          const mp = createMultipartBody({ data: dataVal, base: baseVal, token: tokenVal });
-          const reqHeaders = {
-            "Content-Type": mp.contentType,
-            "User-Agent": getUserAgent(),
-            "X-Requested-With": "XMLHttpRequest",
-            Referer: "https://spotidown.app/",
-            Origin: "https://spotidown.app",
-          };
-          if (cookiesStr) reqHeaders["Cookie"] = cookiesStr;
-          const res = await scraperFetch(
-            { url: "https://spotidown.app/action/track", method: "POST", headers: reqHeaders, data: mp.body, rawResponse: true },
-            "SpotiDown",
-          );
-          let dd = res && res.data !== undefined ? res.data : res;
-          if (typeof dd === "string") {
-            try {
-              dd = JSON.parse(dd);
-            } catch (_) {}
-          }
-          if (dd && dd.error && dd.message) {
-            lastErr = new Error(dd.message);
-            cookiesStr = "";
-          }
-          let dlHtml = (typeof dd === "object" ? (dd && (dd.data || dd.html)) : dd) || "";
-          if (typeof dlHtml !== "string") dlHtml = JSON.stringify(dlHtml);
-          const doc = new DOMParser().parseFromString(dlHtml, "text/html");
-          doc.querySelectorAll("a").forEach((a) => {
-            const href = a.getAttribute("href");
-            const text = a.textContent.trim();
-            if (
-              href &&
-              href.startsWith("http") &&
-              !href.includes("premium.html") &&
-              !href.includes("ko-fi.com") &&
-              text !== "Download Another Song"
-            ) {
-              if (!foundLink) foundLink = href;
-            }
-          });
-          if (foundLink) break;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      if (!foundLink) throw lastErr || new Error("Could not resolve SpotiDown download link");
-      updateProgress(50, "Starting MP3 download...");
-      actualDownloadUrl = foundLink;
-    } else if (url.startsWith("soundloaders_resolve:")) {
-      updateProgress(20, "Resolving Spotify track...");
-      const parts = url.replace("soundloaders_resolve:", "").split("|||");
-      const dataVal = parts[0];
-      const tokenVal = parts[1];
-      const baseVal = parts[2] ? decodeURIComponent(parts[2]) : "";
-      let cookiesStr = parts[3] ? decodeURIComponent(parts[3]) : "";
-      const BASE = "https://spotimate.app";
-      let matchLink = "";
-      let lastErr = null;
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        if (checkCancelled()) return { cancelled: true };
-        try {
-          if (attempt > 1 || !cookiesStr) {
-            if (attempt > 1) {
-              updateProgress(20, `Resolving Spotify track (Retry ${attempt}/3)...`);
-              await sleep(1500 * attempt);
-            }
-            // Fresh Spotimate session: /en1 → /api/userverify (cookies from both)
-            try {
-              const rHome = await scraperFetch({ url: BASE + "/en1", headers: { "User-Agent": getUserAgent() }, rawResponse: true });
-              let freshCookies = getCookiesFromHeaders(rHome && rHome.headers) || "";
-              const rVerify = await scraperFetch({
-                url: BASE + "/api/userverify",
-                method: "POST",
-                data: "url=" + encodeURIComponent(baseVal || "https://open.spotify.com"),
-                headers: {
-                  "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-                  "User-Agent": getUserAgent(),
-                  Referer: BASE + "/en1",
-                  Origin: BASE,
-                  ...(freshCookies ? { Cookie: freshCookies } : {}),
-                },
-                rawResponse: true,
-              });
-              const vCookies = getCookiesFromHeaders(rVerify && rVerify.headers);
-              if (vCookies) freshCookies = freshCookies ? `${freshCookies}; ${vCookies}` : vCookies;
-              if (freshCookies) cookiesStr = freshCookies;
-            } catch (_) {}
-          }
-          const mp = createMultipartBody({
-            data: dataVal,
-            token: tokenVal,
-            track_token: tokenVal,
-            ...(baseVal ? { base: baseVal } : {}),
-          });
-          const slHeaders = { "Content-Type": mp.contentType, "User-Agent": getUserAgent(), Referer: BASE + "/en1", Origin: BASE };
-          if (cookiesStr) slHeaders["Cookie"] = cookiesStr;
-          const res = await scraperFetch(
-            { url: BASE + "/action/track", method: "POST", headers: slHeaders, data: mp.body, rawResponse: true },
-            "Soundloaders",
-          );
-          let dd = res && res.data !== undefined ? res.data : res;
-          if (typeof dd === "string") {
-            try {
-              dd = JSON.parse(dd);
-            } catch (_) {}
-          }
-          if (dd && dd.error) {
-            lastErr = new Error(dd.message || "Soundloaders error");
-            cookiesStr = "";
-          }
-          const dlHtml = String((typeof dd === "object" ? (dd && (dd.html || dd.data)) : dd) || "");
-          const doc = new DOMParser().parseFromString(dlHtml, "text/html");
-          doc.querySelectorAll("a").forEach((a) => {
-            const href = (a.getAttribute("href") || "").trim();
-            const text = a.textContent.trim();
-            if (
-              href.startsWith("http") &&
-              !href.includes("tunecable.com") &&
-              !href.includes("premium") &&
-              !text.toLowerCase().includes("cover") &&
-              !href.includes("scdn.co") &&
-              text !== "Download Another Song"
-            ) {
-              if (!matchLink) matchLink = href;
-            }
-          });
-          if (!matchLink) {
-            const match =
-              dlHtml.match(/href=["'](https:\/\/(?:dl\.spotimate\.app|dl\.soundloaders\.app)[^"']+)["']/) ||
-              dlHtml.match(/href=["'](https:\/\/[^"']*(?:cdnv1|\/v1\?token=)[^"']+)["']/);
-            if (match && match[1]) matchLink = match[1];
-          }
-          if (matchLink) break;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      // Fallback: SpotiDown when Soundloaders /action/track fails
-      if (!matchLink && baseVal && !checkCancelled()) {
-        updateProgress(35, "Connecting to Spotify backup resolver...");
-        try {
-          matchLink = await spotidownFallback(scraperFetch, baseVal);
-        } catch (fbErr) {
-          log("SoundLoaders fallback error:", String(fbErr && fbErr.message));
-        }
-      }
-      if (checkCancelled()) return { cancelled: true };
-      if (!matchLink) throw lastErr || new Error("Could not resolve Soundloaders download link");
-      updateProgress(50, "Starting MP3 download...");
-      actualDownloadUrl = matchLink;
-    } else if (url.startsWith("youtube_resolve:") || url.startsWith("ytmp3gg_resolve:")) {
-      const raw = url.startsWith("youtube_resolve:") ? url.replace("youtube_resolve:", "") : url.replace("ytmp3gg_resolve:", "");
-      const parts = raw.split("|||");
-      const ytId = parts[0];
-      const format = parts[1] || "mp3";
-      const quality = parts[2] || "128";
-      let downloadUrl = null;
-
-      try {
-        updateProgress(10, "Converting with ytmp3.gl...");
-        const DEFAULT_API_KEY = "ytmp3_572dd96834f5c4a575b198d63e1df13e0caf73667c6fdfe39dc6160fb4246b55";
-        const mobiHeaders = {
-          Origin: "https://ytmp3.gl",
-          Referer: "https://ytmp3.gl/",
-          "User-Agent": getUserAgent(),
-          Accept: "application/json, text/plain, */*",
-        };
-        const initData = await scraperFetch(
-          {
-            url: `https://fancy-sea-5d3d.holy-breeze-fec5.workers.dev/?m=i&k=${DEFAULT_API_KEY}&v=${ytId}&f=${format}&_=${Date.now()}`,
-            headers: mobiHeaders,
-          },
-          "ytmp3.gl Init",
-        );
-        if (initData && !initData.error) {
-          let dlUrl = initData.downloadURL;
-          const progUrl = initData.progressURL;
-          let progress = 0;
-          let attempts = 0;
-          const maxAttempts = 30;
-          if (initData.status === "progress" && progUrl) {
-            while (progress < 3 && attempts < maxAttempts) {
-              if (checkCancelled()) return { cancelled: true };
-              await sleep(1500);
-              const progData = await scraperFetch({ url: `${progUrl}&_=${Date.now()}`, headers: mobiHeaders }, "ytmp3.gl Progress");
-              if (!progData || progData.error) break;
-              if (progData.status === "download" && progData.downloadURL) {
-                dlUrl = progData.downloadURL;
-                break;
-              }
-              progress = progData.progress || 0;
-              if (progData.downloadURL) dlUrl = progData.downloadURL;
-              updateProgress(
-                Math.min(90, 10 + Math.round(((attempts + 1) / maxAttempts) * 80)),
-                `Converting with ytmp3... (${attempts + 1}/${maxAttempts})`,
-              );
-              if (progress >= 3) break;
-              attempts++;
-            }
-          }
-          if (dlUrl) {
-            if (dlUrl.startsWith("//")) dlUrl = "https:" + dlUrl;
-            if (dlUrl.startsWith("/")) dlUrl = "https://fancy-sea-5d3d.holy-breeze-fec5.workers.dev" + dlUrl;
-            downloadUrl = dlUrl;
-          }
-        }
-      } catch (mobiErr) {
-        log("ytmp3.gl engine failed, falling back to convert1s:", String(mobiErr && mobiErr.message));
-      }
-
-      if (!downloadUrl && !checkCancelled()) {
-        try {
-          updateProgress(15, "Converting with ytmp3.gg...");
-          const headers = {
-            Origin: "https://media.ytmp3.gg",
-            Referer: "https://media.ytmp3.gg/",
-            "User-Agent": getUserAgent(),
-            Accept: "application/json, text/plain, */*",
-            "Content-Type": "application/json",
-          };
-          let conv = null;
-          for (let initAttempt = 1; initAttempt <= 2; initAttempt++) {
-            if (checkCancelled()) return { cancelled: true };
-            try {
-              if (initAttempt > 1) await sleep(1500);
-              let parsedConv = await scraperFetch({
-                url: "https://hub.convert1s.com/api/download",
-                method: "POST",
-                headers,
-                data: JSON.stringify({
-                  url: `https://www.youtube.com/watch?v=${ytId}`,
-                  os: "macos",
-                  output: { type: format === "mp4" ? "video" : "audio", format, quality },
-                  audio: { bitrate: "128k" },
-                }),
-              });
-              if (typeof parsedConv === "string") parsedConv = JSON.parse(parsedConv);
-              if (parsedConv && !parsedConv.error && parsedConv.statusUrl) {
-                conv = parsedConv;
-                break;
-              }
-            } catch (_) {}
-          }
-          if (conv && conv.statusUrl) {
-            let pollCount = 0;
-            const maxPolls = 30;
-            while (!downloadUrl && pollCount < maxPolls) {
-              if (checkCancelled()) return { cancelled: true };
-              updateProgress(Math.min(90, 20 + pollCount * 2), `Converting... (${pollCount + 1}/${maxPolls})`);
-              await sleep(1500);
-              try {
-                const pollData = await scraperFetch({
-                  url: conv.statusUrl,
-                  headers: {
-                    Origin: "https://media.ytmp3.gg",
-                    Referer: "https://media.ytmp3.gg/",
-                    "User-Agent": getUserAgent(),
-                    Accept: "application/json, text/plain, */*",
-                  },
-                });
-                const poll = typeof pollData === "string" ? JSON.parse(pollData) : pollData;
-                if (poll && poll.status === "completed" && poll.downloadUrl) {
-                  downloadUrl = poll.downloadUrl;
-                  break;
-                }
-                if (poll && (poll.status === "error" || poll.status === "failed")) break;
-              } catch (_) {}
-              pollCount++;
-            }
-          }
-        } catch (ggErr) {
-          log("convert1s engine failed:", String(ggErr && ggErr.message));
-        }
-      }
-
-      if (checkCancelled()) return { cancelled: true };
-      if (!downloadUrl) throw new Error("Failed to convert YouTube track. All download servers were unreachable.");
-      actualDownloadUrl = downloadUrl;
-    } else {
-      // SnapSave tokens or generic worker resolves
-      let resolved = false;
-      let pollCount = 0;
-      const maxPolls = 20;
-      while (!resolved && pollCount < maxPolls) {
-        if (checkCancelled()) return { cancelled: true };
-        updateProgress(Math.min(90, 10 + pollCount * 4), `Resolving URL... (${pollCount + 1}/${maxPolls})`);
-        try {
-          const statusRes = await scraperFetch({ url: actualDownloadUrl, rawResponse: true }, "Resolver");
-          if (statusRes && statusRes.data) {
-            let data = statusRes.data;
-            if (typeof data === "string") {
-              try {
-                data = JSON.parse(data);
-              } catch (_) {}
-            }
-            if (data.fileUrl || data.url || data.download_url) {
-              actualDownloadUrl = data.fileUrl || data.url || data.download_url;
-              resolved = true;
-            } else if (data.status === "success" && data.download_url) {
-              actualDownloadUrl = data.download_url;
-              resolved = true;
-            } else if (typeof data === "string" && data.includes('"fileUrl":')) {
-              const match = data.match(/"fileUrl"\s*:\s*"([^"]+)"/);
-              if (match) {
-                actualDownloadUrl = match[1];
-                resolved = true;
-              }
-            }
-          }
-        } catch (err) {
-          log("Poll attempt failed", String(err && err.message));
-        }
-        if (!resolved) {
-          pollCount++;
-          await sleep(1500);
-        }
-      }
-      if (!resolved) throw new Error("Unable to resolve download URL");
-    }
-
-    return { url: actualDownloadUrl, cancelled: false };
   }
 
   window.MoriEngine = {

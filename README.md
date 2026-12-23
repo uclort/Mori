@@ -3,8 +3,8 @@
 </p>
 
 <h1 align="center">Mori</h1>
-<p align="center"><em><strong>Save anything, from anywhere.</strong></em></p>
-<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><em><strong>随处保存，随心所存。</strong></em></p>
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Version-v4.9.0-brown?style=flat-square" alt="Version">
@@ -16,134 +16,134 @@
 
 <div align="center">
 
-Native Swift iOS fork of [coflyn/Mori](https://github.com/coflyn/Mori) — save videos, photos, and music from **18 platforms** without watermarks, accounts, or tracking.
+基于 [coflyn/Mori](https://github.com/coflyn/Mori) 的 **iOS 原生 Swift 重构分支** —— 支持 **18 个平台** 的视频、图片与音频保存，无水印、免登录、无追踪。
 
-> **Branch & Release Note:** This repository's default branch is **`custom/features`**. Both this README and all **`Mori-Swift`** releases are built directly from `custom/features`, while `main` remains untouched to track upstream. App version numbers stay aligned with upstream (`v4.9.0`), and the `Mori-Swift` name is used solely for Release packaging (`Mori-Swift-v<version>-iOS-Unsigned.ipa`); the installed iOS app keeps its name **`Mori`**.
+> **分支与发布说明：** 本仓库默认分支为 **`custom/features`**。本说明文档与全部 **`Mori-Swift`** Release 均基于 `custom/features` 分支构建，`main` 分支保持不动。版本号与上游保持一致（当前 `v4.9.0`）；`Mori-Swift` 仅用于 Release 命名与打包产物（`Mori-Swift-v<版本>-iOS-Unsigned.ipa`），安装到手机后的 App 名称仍为 **`Mori`**。
 
 </div>
 
 ---
 
-## Table of Contents
+## 目录
 
-1. [Overview & Native Architecture](#overview--native-architecture)
-2. [Features & Tech Stack](#features--tech-stack)
-3. [Supported Platforms](#supported-platforms)
-4. [Download & Installation](#download--installation)
-5. [Building from Source](#building-from-source)
-6. [Upstream Sync & OTA Engine](#upstream-sync--ota-engine)
-7. [Disclaimer & License](#disclaimer--license)
-
----
-
-## Overview & Native Architecture
-
-Instead of wrapping the upstream Capacitor + WebView interface, this branch rewrites the entire iOS application natively in **Swift** (SwiftUI + UIKit + Apple system frameworks) while keeping full compatibility with upstream's shared scraper core:
-
-- **Shared Scraper Core (OTA-ready)**: All 18 platform scrapers and the unified link resolver remain in `public/js/scrapers/bundle.js` (currently **Core v22**, synced with upstream `coflyn/Mori`).
-- **Hidden JS Runtime, Native Networking**: The bundle runs inside a 1×1 invisible `WKWebView` purely as a JavaScript runtime (`DOMParser`, `URL`, timers). Every HTTP request is bridged through a `CapacitorHttp`-compatible layer to native `URLSession` (`ios/Mori/Engine/EngineHTTP.swift`), so upstream scraper updates work out of the box without modification.
-- **Native Everything Else**: UI, downloads, HLS audio merging, photo browsing, video playback, PDF export, Photos/Files storage, Face ID / passcode lock, and localization are all native Swift.
+1. [项目简介与原生架构](#项目简介与原生架构)
+2. [功能特性与技术栈](#功能特性与技术栈)
+3. [支持的平台](#支持的平台)
+4. [下载与安装](#下载与安装)
+5. [从源码构建](#从源码构建)
+6. [上游同步与 OTA 引擎](#上游同步与-ota-引擎)
+7. [免责声明与开源协议](#免责声明与开源协议)
 
 ---
 
-## Features & Tech Stack
+## 项目简介与原生架构
 
-| Area | Implementation |
+本分支移除了上游 iOS 版的 Capacitor + WebView 界面，使用 **Swift**（SwiftUI + UIKit + Apple 原生系统框架）完全重写整个 iOS 客户端，同时完整保留并复用上游的解析核心：
+
+- **解析核心原样复用（支持 OTA 热更新）**：18 个平台的解析器及统一链接二次解析器保留在 `public/js/scrapers/bundle.js`（当前已同步至上游 **Core v22**）。
+- **不可见 JS 运行时 + 原生网络层**：解析核心运行在一个 1×1 的不可见 `WKWebView` 中，仅提供标准 JS 运行时（`DOMParser`、`URL`、定时器）；所有网络请求均通过 `CapacitorHttp` 兼容层交由原生 `URLSession`（`ios/Mori/Engine/EngineHTTP.swift`）执行，上游解析器无需任何修改即可直接热更新。
+- **其余能力全面原生化**：界面、下载队列、HLS 音频分片合并、图集浏览、视频播放、PDF 导出、文件与相册存储、面容 ID / 密码锁与本地化均为纯 Swift 原生实现。
+
+---
+
+## 功能特性与技术栈
+
+| 模块 | 原生实现方案 |
 | :--- | :--- |
-| **UI & Navigation** | SwiftUI (`Home`, `Gallery`, `History`, `Settings` tabs), system light/dark appearance |
-| **Networking** | `URLSession` with shared cookies, redirect cookie collection, configurable timeout & User-Agent, header spoofing, optional SSL bypass |
-| **Download Manager** | Native `URLSession` downloads with live progress/speed, concurrency limit (1–20), cancel/retry, duplicate link skip, background completion notifications, and native HLS (`.m3u8`) segment merging |
-| **Storage** | Save to **Files** (`On My iPhone › Mori`), **Photos** (PhotoKit, auto-converts WebP to JPEG), or both; platform subfolders, filename templates, and clean filename mode |
-| **Image Loading** | [Kingfisher](https://github.com/onevcat/Kingfisher) with CDN Referer/Origin headers, downsampling, memory + disk cache, weserv fallback, and one-tap cache cleanup |
-| **Photo Browser** | [JXPhotoBrowser](https://github.com/JiongXing/PhotoBrowser) with custom UIKit zoom-in / zoom-out transitions anchored to the tapped grid thumbnail, pinch-zoom, pull-to-dismiss, and in-viewer download |
-| **Video & File Preview** | Native `AVPlayerViewController` (with CDN headers for streaming previews) and `QLPreviewController` (audio / PDF) |
-| **Gallery & History** | Built-in Gallery with filter, search, and multi-select batch save/share/delete; History with search, re-analyze, title rename, copy caption, and multi-delete |
-| **PDF Export** | Native `UIGraphicsPDFRenderer` for exporting multi-photo posts as PDF |
-| **Batch Mode** | Paste or enter one URL per line to auto-enter batch mode with per-item selection, automatic Server 2 fallback, and retry failed |
-| **Clipboard & Deep Link** | System `PasteButton` (no permission nag), clipboard URL detection, and `mori://analyze?url=<link>` URL scheme |
-| **Privacy** | Incognito mode (no history recorded) and Face ID / device passcode lock (`LocalAuthentication`) |
-| **Scraper Engine** | View active core version, check & install OTA updates from upstream, or reset to the bundled core |
-| **Localization** | English & Simplified Chinese (`en`, `zh-Hans`) |
+| **界面与导航** | SwiftUI（首页 / 图库 / 历史 / 设置四个标签页），支持浅色、深色与跟随系统 |
+| **网络层** | `URLSession`（Cookie 共享、重定向 Cookie 收集、可配置超时与 User-Agent、请求头伪装、可选跳过 SSL 校验） |
+| **下载管理** | 原生 `URLSession` 下载任务：实时进度与速度、1–20 并发控制、取消/重试、跳过已下载链接、后台完成本地通知、原生 HLS（`.m3u8`）分片合并 |
+| **存储与命名** | 支持保存到「文件」App（`我的 iPhone › Mori`）、相册（PhotoKit，WebP 自动转 JPEG）或两者；支持按平台分文件夹、多种文件名模板与精简文件名 |
+| **图片加载** | [Kingfisher](https://github.com/onevcat/Kingfisher)（自动携带 CDN Referer/Origin 请求头、降采样、内存+磁盘缓存、weserv 兜底与一键清理缓存） |
+| **图片预览** | [JXPhotoBrowser](https://github.com/JiongXing/PhotoBrowser) + 自定义 UIKit 缩放转场动画（从点击缩略图展开并缩回原位），支持双指缩放、下拉关闭与预览内直接下载 |
+| **视频与文档预览** | 系统 `AVPlayerViewController`（在线预览自动携带 CDN 请求头）与 `QLPreviewController`（音频 / PDF） |
+| **图库与历史** | 内置图库支持筛选、搜索及多选批量存相册/分享/删除；历史记录支持搜索、重新解析、重命名标题、复制文案与多选删除 |
+| **图集导出 PDF** | 原生 `UIGraphicsPDFRenderer` 将多图帖子一键导出为 PDF |
+| **批量模式** | 输入框每行一个链接即可自动进入批量模式，支持逐项勾选、自动切换服务器 2 兜底与一键重试失败项 |
+| **剪贴板与深链** | 系统 `PasteButton`（无粘贴权限弹窗）、剪贴板链接检测、`mori://analyze?url=<链接>` URL Scheme |
+| **隐私保护** | 无痕模式（不写入历史记录）与面容 ID / 设备密码应用锁（`LocalAuthentication`） |
+| **解析引擎** | 设置中查看引擎版本、一键在线检查并安装上游 OTA 热更新，或随时恢复内置引擎 |
+| **多语言** | 支持简体中文与英文（`zh-Hans`、`en`） |
 
-> **Storage layout compatibility**: Downloads are saved under `Documents/Download/Mori/<Platform>` and `Documents/Music/Mori/<Platform>`, matching the legacy Capacitor build so existing files remain visible in Gallery and the Files app.
+> **目录兼容性说明**：下载目录沿用 `Documents/Download/Mori/<平台>` 与 `Documents/Music/Mori/<平台>`，与旧版保持一致，原有文件在图库与「文件」App 中均正常可见。
 
 ---
 
-## Supported Platforms
+## 支持的平台
 
-18 platforms powered by upstream **Scraper Core v22**:
+已同步至上游 **Scraper Core v22**，完整支持 18 个平台：
 
-| Platform | Highlights |
+| 平台 | 支持能力 |
 | :--- | :--- |
-| **TikTok** | No-watermark video (HD / 1080p), MP3, photo slideshows & live photos (Server 1: TikTokIO / Server 2: TikDownloader) |
-| **Douyin** | Short-link resolving (`v.douyin.com`), watermark-free videos & photo slides |
-| **Instagram** | Reels, posts, carousels, photos (Server 1: InDown / Server 2: FastDL) + direct proxy links (`kkinstagram`, etc.) |
-| **YouTube** | Multi-resolution MP4, MP3, Shorts & playlists (Server 1: YTMP3.gg / Server 2: YTMP3.gl) |
-| **X / Twitter** | HD videos, GIFs & photos (Server 1: TVD / Server 2: SaveTWT) + direct proxy links (`fxtwitter`, `vxtwitter`, `fixupx`, `fixvx`) |
-| **Spotify** | Tracks, albums & playlists (Server 1: SpotiDown / Server 2: SoundLoaders) + `spoti.fi` |
-| **Apple Music** | Single tracks & albums with padded track numbering |
-| **Pinterest** | Videos, GIFs & high-resolution pins (`pinterest.com`, `pin.it`) |
-| **Facebook** | Reels, videos up to 1080p (via SnapSave render) & posts (`facebook.com`, `fb.watch`, `fb.com`) |
-| **RedNote (Xiaohongshu)** | Videos & multi-photo notes (`xiaohongshu.com`, `rednote.com`, `xhslink.com`) |
-| **Bilibili** | Videos & multi-part episodes (`?p=`), `b23.tv` / `bili.im` / `bilibili.tv` |
-| **Threads** | Videos & image posts (`threads.net`, `threads.com`) |
-| **Bandcamp** | Direct track & album audio extraction |
-| **Pixiv** | Original-resolution illustrations & multi-page artworks |
-| **Reddit** | Direct Reddit embed extraction up to 1080p & galleries (RapidSave fallback) |
-| **TeraBox** | Shared files & folders across TeraBox mirror domains |
-| **SoundCloud** | Short links (`on.soundcloud.com`), progressive MP3 & native HLS audio merge |
-| **Weibo** | Posts, multi-photo galleries, retweets & Weibo TV videos |
+| **TikTok** | 无水印视频（HD / 1080p）、MP3、图集与实况图（服务器 1：TikTokIO / 服务器 2：TikDownloader） |
+| **抖音（Douyin）** | 短链解析（`v.douyin.com`）、无水印视频与图集 |
+| **Instagram** | Reels、帖子、多图与照片（服务器 1：InDown / 服务器 2：FastDL），支持 `kkinstagram` 等直连代理链接 |
+| **YouTube** | 多分辨率 MP4、MP3、Shorts 与播放列表（服务器 1：YTMP3.gg / 服务器 2：YTMP3.gl） |
+| **X / Twitter** | 高清视频、GIF 与图片（服务器 1：TVD / 服务器 2：SaveTWT），支持 `fxtwitter` / `vxtwitter` / `fixupx` / `fixvx` 直连解析 |
+| **Spotify** | 单曲、专辑与播放列表（服务器 1：SpotiDown / 服务器 2：SoundLoaders），支持 `spoti.fi` |
+| **Apple Music** | 单曲与专辑下载，自动按专辑曲目长度补齐编号 |
+| **Pinterest** | 视频、GIF 与高清图片（`pinterest.com`、`pin.it`） |
+| **Facebook** | Reels、支持 SnapSave 服务端合成 1080p 视频与帖子（`facebook.com`、`fb.watch`、`fb.com`） |
+| **小红书（RedNote）** | 视频与多图笔记（`xiaohongshu.com`、`rednote.com`、`xhslink.com`） |
+| **Bilibili** | 视频与多分 P 剧集（`?p=`），支持 `b23.tv` / `bili.im` / `bilibili.tv` |
+| **Threads** | 视频与图片帖子（`threads.net`、`threads.com`） |
+| **Bandcamp** | 单曲与专辑音频直链提取 |
+| **Pixiv** | 原图插画与多页作品 |
+| **Reddit** | 优先直接解析 Reddit 内嵌页最高 1080p 视频与图集（RapidSave 兜底） |
+| **TeraBox** | 支持各镜像域名的分享文件与目录 |
+| **SoundCloud** | 短链解析（`on.soundcloud.com`）、渐进式 MP3 与原生 HLS 音频合并 |
+| **微博（Weibo）** | 微博正文、多图、转发内容与微博视频 |
 
 ---
 
-## Download & Installation
+## 下载与安装
 
-Pre-built unsigned IPAs are published on [**GitHub Releases**](https://github.com/uclort/Mori/releases) from the `custom/features` branch:
+未签名 IPA 包基于 `custom/features` 分支构建并发布在 [**GitHub Releases**](https://github.com/uclort/Mori/releases)：
 
-- **Release tag**: `v<version>-swift` (e.g. `v4.9.0-swift`)
-- **Artifact naming**: `Mori-Swift-v<version>-iOS-Unsigned.ipa` (e.g. `Mori-Swift-v4.9.0-iOS-Unsigned.ipa`)
-- **Minimum requirement**: iOS 16.0+
-- **Installation**: Sideload with [AltStore](https://altstore.io/), [SideStore](https://sidestore.io/), [TrollStore](https://github.com/opa334/TrollStore), or any signing tool of your choice.
+- **Release 标签规范**：`v<版本>-swift`（例如 `v4.9.0-swift`）
+- **Release 产物命名**：`Mori-Swift-v<版本>-iOS-Unsigned.ipa`（例如 `Mori-Swift-v4.9.0-iOS-Unsigned.ipa`）
+- **最低系统要求**：iOS 16.0 及以上
+- **安装方式**：使用 [AltStore](https://altstore.io/)、[SideStore](https://sidestore.io/)、[TrollStore](https://github.com/opa334/TrollStore) 或其他自签工具安装。
 
 ---
 
-## Building from Source
+## 从源码构建
 
-Requirements: macOS with Xcode (iOS 16+ SDK). Optional: [XcodeGen](https://github.com/yonaskolb/XcodeGen) if you modify `ios/project.yml`.
+环境要求：macOS + Xcode（含 iOS 16+ SDK）；如修改了 `ios/project.yml`，可按需安装 [XcodeGen](https://github.com/yonaskolb/XcodeGen)。
 
 ```bash
-# Clone the custom/features branch (default branch of this fork)
+# 克隆本仓库（默认分支已设为 custom/features）
 git clone https://github.com/uclort/Mori.git
 cd Mori
 
-# Optional: regenerate Mori.xcodeproj after editing ios/project.yml
+# 可选：修改 ios/project.yml 后重新生成工程文件
 brew install xcodegen
 cd ios && xcodegen generate && cd ..
 
-# Open in Xcode to run on a simulator or device
+# 使用 Xcode 打开并运行到模拟器或真机
 open ios/Mori.xcodeproj
 
-# Build an unsigned IPA → dist/Mori-Swift-v<version>-iOS-Unsigned.ipa
+# 打包未签名 IPA → dist/Mori-Swift-v<版本>-iOS-Unsigned.ipa
 npm run build:ios:ipa
-# Equivalent to: bash ios/build-ipa.sh
+# 等价于：bash ios/build-ipa.sh
 ```
 
-GitHub Actions (`.github/workflows/build-mobile.yml`) automatically builds and attaches `Mori-Swift-v<version>-iOS-Unsigned.ipa` when a `v<version>-swift` tag is pushed on this repository.
+仓库内置的 GitHub Actions（`.github/workflows/build-mobile.yml`）会在推送 `v<版本>-swift` 标签时自动打包并上传 `Mori-Swift-v<版本>-iOS-Unsigned.ipa`。
 
 ---
 
-## Upstream Sync & OTA Engine
+## 上游同步与 OTA 引擎
 
-- **Version policy**: App version (`MARKETING_VERSION` in `ios/project.yml` and `package.json`) mirrors upstream `coflyn/Mori` (currently `4.9.0`).
-- **OTA updates**: In **Settings → Engine → Check for engine update**, the app fetches the latest `public/scrapers-version.json` and `public/js/scrapers/bundle.js` directly from upstream `coflyn/Mori` so scraper fixes apply immediately without reinstalling.
-- **Branch layout**:
-  - `custom/features` *(default)*: Native Swift iOS app, README, and `Mori-Swift` Releases.
-  - `main`: Kept untouched to track upstream.
+- **版本策略**：App 版本号（`ios/project.yml` 的 `MARKETING_VERSION` 与 `package.json`）与上游 `coflyn/Mori` 保持一致（当前 `4.9.0`）。
+- **OTA 热更新**：在「设置 → 解析引擎 → 检查引擎更新」中可直接拉取上游 `coflyn/Mori` 最新的 `public/scrapers-version.json` 与 `public/js/scrapers/bundle.js`，解析修复无需重新安装 App。
+- **分支说明**：
+  - `custom/features` *（默认分支）*：iOS 原生 Swift 代码、双语 README 与 `Mori-Swift` Release 构建分支。
+  - `main`：保持不动，仅用于对照上游。
 
 ---
 
-## Disclaimer & License
+## 免责声明与开源协议
 
-- **Credits**: Original project and shared scraper engines by [coflyn](https://github.com/coflyn/Mori) and contributors.
-- **Disclaimer**: Mori is intended for personal and lawful use only. Please respect copyright laws and the terms of service of each platform, and only download content you have the right to save.
-- **License**: Free software licensed under the [GNU General Public License v3.0](LICENSE).
+- **致谢**：原项目与共享解析核心由 [coflyn](https://github.com/coflyn/Mori) 及贡献者维护。
+- **免责声明**：本工具仅供个人学习与合法用途使用，请遵守各平台服务条款与相关版权法规，仅下载您有权保存的内容。
+- **开源协议**：基于 [GNU General Public License v3.0](LICENSE) 开源。

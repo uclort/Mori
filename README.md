@@ -100,6 +100,7 @@ Instead of wrapping the upstream Capacitor + WebView interface, this branch rewr
 
 Pre-built unsigned IPAs are published on [**GitHub Releases**](https://github.com/uclort/Mori/releases) from the `custom/features` branch:
 
+- **Release tag**: `v<version>-swift` (e.g. `v4.9.0-swift`)
 - **Artifact naming**: `Mori-Swift-v<version>-iOS-Unsigned.ipa` (e.g. `Mori-Swift-v4.9.0-iOS-Unsigned.ipa`)
 - **Minimum requirement**: iOS 16.0+
 - **Installation**: Sideload with [AltStore](https://altstore.io/), [SideStore](https://sidestore.io/), [TrollStore](https://github.com/opa334/TrollStore), or any signing tool of your choice.
@@ -127,7 +128,7 @@ npm run build:ios:ipa
 # Equivalent to: bash ios/build-ipa.sh
 ```
 
-GitHub Actions (`.github/workflows/build-mobile.yml`) automatically builds and attaches `Mori-Swift-v<version>-iOS-Unsigned.ipa` when a `v*` tag is pushed or a Release is published on this repository.
+GitHub Actions (`.github/workflows/build-mobile.yml`) automatically builds and attaches `Mori-Swift-v<version>-iOS-Unsigned.ipa` when a `v<version>-swift` tag is pushed on this repository.
 
 ---
 

@@ -1,11 +1,9 @@
 name: Build iOS Release (Mori-Swift)
 
 on:
-  release:
-    types: [published]
   push:
     tags:
-      - 'v*'
+      - 'v*-swift*'
   workflow_dispatch:
 
 permissions:
@@ -31,10 +29,10 @@ jobs:
           path: dist/*.ipa
 
       - name: Upload Release Asset (iOS)
-        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: ${{ github.event_name == 'push' && format('Mori-Swift {0}', github.ref_name) || '' }}
+          name: Mori-Swift ${{ github.ref_name }}
           files: dist/*.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
